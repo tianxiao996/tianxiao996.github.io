@@ -1,0 +1,81 @@
+name: Sync mirror web client
+on:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+  workflow_dispatch:
+    inputs:
+      verify:
+        description: Run browser tests even if upstream is unchanged
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: mirror-source-sync
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      base: ${{ steps.merge.outputs.base }}
+      source: ${{ steps.merge.outputs.source }}
+      tree: ${{ steps.merge.outputs.tree }}
+      changed: ${{ steps.merge.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: mirror-source
+          path: mirror
+          persist-credentials: false
+      - id: merge
+        run: bash control/.github/mirror/prepare.sh
+      - name: Check source merging and protected previews
+        if: steps.merge.outputs.changed == 'true' || inputs.verify
+        env:
+          MIRROR_TEST_CHROME: /usr/bin/google-chrome
+        run: |
+          python3 -B control/.github/mirror/test_sync.py
+          python3 -m venv "$RUNNER_TEMP/preview-qa"
+          "$RUNNER_TEMP/preview-qa/bin/pip" --disable-pip-version-check install playwright==1.61.0
+          "$RUNNER_TEMP/preview-qa/bin/python" -B control/.github/mirror/browser_check.py mirror
+  update-source:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: mirror-source
+          path: mirror
+      - name: Recreate the tested tree
+        id: merge
+        env:
+          BASE: ${{ needs.check.outputs.base }}
+          SOURCE: ${{ needs.check.outputs.source }}
+        run: |
+          test "$(git -C mirror rev-parse HEAD)" = "$BASE"
+          bash control/.github/mirror/prepare.sh "$SOURCE"
+      - name: Update the mirror source branch
+        env:
+          EXPECTED: ${{ needs.check.outputs.tree }}
+          ACTUAL: ${{ steps.merge.outputs.tree }}
+          SOURCE: ${{ needs.check.outputs.source }}
+        run: |
+          test "$ACTUAL" = "$EXPECTED"
+          git -C mirror config user.name 'github-actions[bot]'
+          git -C mirror config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C mirror commit -m "Sync verified web client from ${SOURCE:0:12}"
+          git -C mirror push origin HEAD:refs/heads/mirror-source
