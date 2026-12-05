@@ -1,5 +1,6 @@
 """Merge upstream web program changes into the mirror source branch, preserving its local edits."""
 import argparse
+import base64
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
@@ -21,6 +22,7 @@ def eligible(name):
     if any(s.startswith(".") for s in p.parts) or name in ("worker.js","mirror-previews.js"): return False
     if p.suffix.lower() in (".html",".css",".js",".mjs") and p.parts[0] not in ("tools","catalog-fallback"): return True
     return (name in ("site.webmanifest","favicon.ico","third-party-notices.txt")
+            or p.parts[:2]==("assets","site-icons") and p.suffix.lower() in (".png",".svg",".ico")
             or p.parts[0] in ("fonts","vendor") and p.suffix.lower() in (".woff",".woff2",".ttf",".txt"))
 
 def tree(root, ref):
@@ -45,10 +47,23 @@ def merge(name, base, ours, theirs):
     # Generated cache keys are regenerated from the final content after merging.
     with tempfile.TemporaryDirectory() as tmp:
         parts=[Path(tmp)/s for s in ("mirror","base","main")]
-        for path,b in zip(parts,(ours,base,theirs)):
-            path.write_bytes(zero_versions(b.replace(b"\r\n",b"\n")))
-        r=subprocess.run(["git","merge-file","-p",*map(str,parts)],capture_output=True)
-        if r.returncode: raise ValueError("Main and mirror edited the same lines: "+name)
+        inputs=[zero_versions(b.replace(b"\r\n",b"\n")) for b in (ours,base,theirs)]
+        def run(values):
+            for path,content in zip(parts,values):path.write_bytes(content)
+            return subprocess.run(["git","merge-file","-p",*map(str,parts)],capture_output=True)
+        r=run(inputs)
+        if r.returncode and name.endswith(".html"):
+            # Several real pages put their entire <head> on one line. Tokenize
+            # losslessly at markup boundaries, so a title edit and a mirror-only
+            # script tag can merge independently without reserializing the DOM.
+            def segments(data):
+                tokens=re.findall(rb"<[^<>\n]*>|[^<>\n]+|[<>\n]",data)
+                assert b"".join(tokens)==data
+                return b"".join(base64.b64encode(t)+b"\n" for t in tokens)
+            r=run([segments(v) for v in inputs])
+            if not r.returncode:
+                r.stdout=b"".join(base64.b64decode(line,validate=True) for line in r.stdout.splitlines())
+        if r.returncode: raise ValueError("Main and mirror edited the same content: "+name)
         return r.stdout.replace(b"\n",b"\r\n") if b"\r\n" in ours else r.stdout
 
 def safe(root,name):
