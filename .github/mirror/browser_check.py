@@ -90,17 +90,25 @@ async def main():
    await verify_eventually("Array.from(document.querySelectorAll('#candidateDetail img')).some(i=>i.currentSrc.startsWith('blob:')&&i.naturalWidth===32)")
    assert ('poll','Bearer fixture-valid') in private
    await page.evaluate("localStorage.setItem('tx_user',JSON.stringify({sessionToken:'fixture-expired'}));MirrorPreviews.sync()")
-   await verify_eventually("!document.querySelector('img[srcset^=\"blob:\"]')")
-   # Run the real offline index on a fresh guest document, including an old two-domain
-   # banner cache that must not be read by this version.
+   await verify_eventually("MirrorPreviews.locked() && !document.querySelector('img[srcset^=\"blob:\"]')")
+   assert any(auth=='Bearer fixture-expired' for _,auth in private),private
+   assert not original and not errors,(original,errors)
+   # The offline guest is a separate visit. No request from the preceding
+   # expired session should be counted as a request from this guest.
+   await ctx.close()
    offline=True
+   ctx=await browser.new_context(viewport={'width':width,'height':850},has_touch=width<600,service_workers='block')
+   await ctx.add_init_script("""sessionStorage.setItem('TX_GATE_PASSED','1');
+     localStorage.setItem('tianxiao_banner',JSON.stringify([{url:'https://img.tian-xiao.com/fixture-private.webp'}]));""")
+   await ctx.route('**/*',route)
+   page=await ctx.new_page()
+   page.on('pageerror',lambda e:errors.append(str(e)))
    before=len(private)
-   await page.evaluate("""localStorage.clear();localStorage.setItem('tianxiao_banner',JSON.stringify([{url:'https://img.tian-xiao.com/fixture-private.webp'}]));""")
    await page.goto(origin,wait_until='domcontentloaded')
    await page.wait_for_selector('#box .card-thumb img',timeout=12000)
    assert await page.locator('#box').get_attribute('data-catalog-source')=='snapshot'
    assert await page.locator('#box .card-thumb img').first.evaluate("e=>e.src.includes('preview-login-required.webp')")
-   assert len(private)==before and not original
+   assert len(private)==before and not original,(private[before:],original)
    assert not errors,errors
    print(width,'PASS: guest cards, gallery, poll covers/detail, member preview and logout relock; private requests:',len(private),flush=True)
    await ctx.close()
