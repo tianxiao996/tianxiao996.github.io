@@ -1,0 +1,16 @@
+/* Administrator text colors. Public resource cards and page layout are unaffected. */
+:root{--admin-text-color:#000}
+:root[data-theme="dark"]{--admin-text-color:#fff}
+html:root body.resource-editor-page,
+html:root body.resource-editor-page *,
+html:root body :is(#adminBar,#adminBarBtns,#catPanel,#userQueryPanel,#wordlistPanel,#mailManagePanel,#linkProxyPanel,#proxyManagePanel,#adminAuditPanel,#bannerEditPanel,#shortlinkPanel,#adminDashboard,#memeImageManager,#resourceLinkEditor):is(#adminBar,#adminBarBtns,#catPanel,#userQueryPanel,#wordlistPanel,#mailManagePanel,#linkProxyPanel,#proxyManagePanel,#adminAuditPanel,#bannerEditPanel,#shortlinkPanel,#adminDashboard,#memeImageManager,#resourceLinkEditor),
+html:root body :is(#adminBar,#adminBarBtns,#catPanel,#userQueryPanel,#wordlistPanel,#mailManagePanel,#linkProxyPanel,#proxyManagePanel,#adminAuditPanel,#bannerEditPanel,#shortlinkPanel,#adminDashboard,#memeImageManager,#resourceLinkEditor):is(#adminBar,#adminBarBtns,#catPanel,#userQueryPanel,#wordlistPanel,#mailManagePanel,#linkProxyPanel,#proxyManagePanel,#adminAuditPanel,#bannerEditPanel,#shortlinkPanel,#adminDashboard,#memeImageManager,#resourceLinkEditor) *{
+ color:var(--admin-text-color)!important;
+ -webkit-text-fill-color:currentColor!important;
+ -webkit-text-stroke:0!important;
+ text-shadow:none!important;
+}
+html:root body.resource-editor-page input::placeholder,
+html:root body.resource-editor-page textarea::placeholder,
+html:root body :is(#adminBar,#adminBarBtns,#catPanel,#userQueryPanel,#wordlistPanel,#mailManagePanel,#linkProxyPanel,#proxyManagePanel,#adminAuditPanel,#bannerEditPanel,#shortlinkPanel,#adminDashboard,#memeImageManager,#resourceLinkEditor) input::placeholder,
+html:root body :is(#adminBar,#adminBarBtns,#catPanel,#userQueryPanel,#wordlistPanel,#mailManagePanel,#linkProxyPanel,#proxyManagePanel,#adminAuditPanel,#bannerEditPanel,#shortlinkPanel,#adminDashboard,#memeImageManager,#resourceLinkEditor) textarea::placeholder{color:var(--admin-text-color)!important;opacity:.65}

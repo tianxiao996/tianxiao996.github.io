@@ -1,0 +1,3 @@
+#sidebarPolls,#sidebarNav,#sidebarComment,#sidebarNotice,[data-open-poll],[onclick*="openMailPanel"],[onclick*="toggleFavorite"],#cardDetailFavBtn,.fav-btn,.card-fav-btn,.card-view-count,.detail-view-count,#adminBar,#adminDashboard,#filterBtn,#userModal,#checkinTurnstileBox,#commentSection{display:none!important}
+#reviewedAccount{color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;max-width:90vw}#reviewedAccount::backdrop{background:rgba(20,27,42,.5)}
+.reviewed-link-status{color:var(--muted);margin:16px 0}
