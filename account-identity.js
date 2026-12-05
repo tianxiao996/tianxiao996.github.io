@@ -132,7 +132,7 @@ window.addEventListener('account-avatar-updated',async()=>{
  const card=_cardDetailSource,id=card?.dataset.cardId;
  if(!id)return;
  try{
-  const response=await fetch(WORKER_BASE+'/api/resource-detail?id='+encodeURIComponent(id),{cache:'no-cache'});
+  const response=await fetch(WORKER_BASE+'/api/mirror/detail?id='+encodeURIComponent(id),{cache:'no-cache'});
   if(!response.ok)return;
   const {metadata}=await response.json();
   if(_cardDetailSource!==card||metadata?.id!==id||!metadata.publisherAvatar)return;

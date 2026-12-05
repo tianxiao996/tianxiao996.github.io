@@ -44,7 +44,7 @@ async function syncRevision(data){
  // Only uncommon concurrent changes require a full read. Keep all local site
  // settings untouched; advance their base only if the server settings agree
  // with the snapshot originally loaded by this main page.
- try{const response=await fetch(WORKER_BASE+'/api/data?format=page&page=1',{cache:'no-store',credentials:'omit'});if(!response.ok)throw Error('读取失败');const latest=await response.json();if(latest.format!=='page-v1'||!latest.page||!Number.isSafeInteger(latest.siteRevision))throw Error('目录版本无效');const page=latest.page;
+ try{const response=await fetch(WORKER_BASE+'/api/mirror/catalog?page=1',{cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+sessionStorage.getItem('ADMIN_TOKEN')}});if(!response.ok)throw Error('读取失败');const latest=await response.json();if(latest.format!=='page-v1'||!latest.page||!Number.isSafeInteger(latest.siteRevision))throw Error('目录版本无效');const page=latest.page;
   if(root.resourceLoadedSettings&&JSON.stringify(settingsOf(page))===JSON.stringify(root.resourceLoadedSettings))root.resourceSiteRevision=latest.siteRevision;
   else root.showToast?.('其他页面修改了站点设置。本页未保存内容已保留，保存设置前请先核对云端版本。',7000);
  }catch(error){root.showToast?.('资源已保存；主页版本同步未完成，本页未保存的设置仍保留。',6500)}

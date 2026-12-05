@@ -42,7 +42,7 @@ function message(text,error=false){
 function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 async function api(path,options={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000),auth=token();
- try{const r=await fetch(API+path,{...options,signal:controller.signal,cache:'no-store',headers:{...(auth?{Authorization:'Bearer '+auth}:{}),...(!(options.body instanceof FormData)?{'Content-Type':'application/json'}:{}),...options.headers}}),j=await r.json();if(auth!==token())throw Error('账号已切换，请刷新页面');if(!r.ok||j.success===false)throw Object.assign(Error(j.error||'请求失败'),{status:r.status,reset:j.reset===true});return j}catch(e){if(e.name==='AbortError')throw Error('连接超时，请刷新核对后重试');throw e}finally{clearTimeout(timer)}
+ try{const r=await fetch(API+((!options.method||options.method==='GET')&&(path==='/api/polls/carousel'||path.startsWith('/api/polls/detail?'))?'/api/mirror'+path.slice(4):path),{...options,signal:controller.signal,cache:'no-store',headers:{...(auth?{Authorization:'Bearer '+auth}:{}),...(!(options.body instanceof FormData)?{'Content-Type':'application/json'}:{}),...options.headers}}),j=await r.json();if(auth!==token())throw Error('账号已切换，请刷新页面');if(!r.ok||j.success===false)throw Object.assign(Error(j.error||'请求失败'),{status:r.status,reset:j.reset===true});return j}catch(e){if(e.name==='AbortError')throw Error('连接超时，请刷新核对后重试');throw e}finally{clearTimeout(timer)}
 }
 function localDate(value){if(!value)return '';const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 function attachRules(form,rules={choiceMode:'single',minChoices:1,maxChoices:1,allowChange:true,resultsVisibility:'always',endsAt:null},locked=false){
@@ -107,7 +107,7 @@ function startDeadline(p){
  tick();
 }
 function gallery(entry){
- return ResourceGallery.makeGallery(entry.imageUrls.map(path=>API+path),entry.title,null,{inlineNavigation:true});
+ return ResourceGallery.makeGallery(entry.imageUrls.map((_,i)=>MirrorPreviews.ref('poll',entry.id,i)),entry.title,null,{inlineNavigation:true});
 }
 const candidateDialog=$('candidateDetail');
 let ballotView=null,candidateId=null,candidateBackPending=false;
@@ -271,7 +271,7 @@ function renderBallot(p,find){
   const firstImage=entry.imageUrls?.[0]||entry.imageUrl;
   if(firstImage){
    ResourceGallery.bindImgEvents(cover);
-   cover.src=API+firstImage;
+   cover.src=MirrorPreviews.ref('poll',entry.id,0);
   }else cover.hidden=true;
   if(p.resultsVisible)row.append(node('strong',entry.votes+' 票'));
   const controls={element:card};
@@ -484,7 +484,7 @@ function loadSlideImage(index,retry,selected){
  frame.dataset.state='loading';frame.setAttribute('aria-busy','true');
  if(!selected)image.fetchPriority='low';
  frame.firstElementChild.textContent='正在加载图片…';
- image.src=API+slide.imageUrl;
+ image.src=MirrorPreviews.ref('slide',slide.id);
 }
 function carouselApply(j){
  const oldIndex=pollBanner.index,selectedId=j.selectedId||carouselSlide()?.id;
@@ -531,7 +531,7 @@ function applyVoteTheme(dark){
 }
 $('theme').onclick=SiteTheme.toggle;
 SiteTheme.subscribe(applyVoteTheme);
-async function refreshPollAccount(){if(token()){try{account=(await api('/api/account/session')).account}catch(e){message(e.message,true);if(e.status===401){sessionStorage.removeItem('ADMIN_TOKEN');localStorage.removeItem('tx_user');if(inMainSite)window.parent.postMessage({type:'tx-poll:expired'},location.origin)}}}$('accountName').textContent=account?account.username+(account.kind==='admin'?' · 管理员':''):token()?'身份待确认':'未登录';$('loginHint').hidden=!!account||!!token();$('newPoll').hidden=account?.kind!=='admin';}
+async function refreshPollAccount(){if(token()){try{account=(await api('/api/account/session')).account}catch(e){message(e.message,true);if(e.status===401){sessionStorage.removeItem('ADMIN_TOKEN');localStorage.removeItem('tx_user');if(inMainSite)window.parent.postMessage({type:'tx-poll:expired'},location.origin)}}}MirrorPreviews.sync();$('accountName').textContent=account?account.username+(account.kind==='admin'?' · 管理员':''):token()?'身份待确认':'未登录';$('loginHint').hidden=!!account||!!token();$('newPoll').hidden=account?.kind!=='admin';}
 (async()=>{await refreshPollAccount();const [list]=await Promise.all([loadList(),loadCarousel()]),id=new URL(location.href).searchParams.get('id');if(id)await openPoll(id);else if(list.length)await openPoll(list[0].id)})();
 window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});window.addEventListener('pagehide',()=>{clearPreviews();clearInterval(deadlineTimer)});
 })();

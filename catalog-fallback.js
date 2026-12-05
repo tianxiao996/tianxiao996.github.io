@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const BASE = 'catalog-fallback/';
-  const STORAGE = 'TX_PUBLIC_CATALOG_PAGES_V1';
+  const STORAGE = 'TX_MIRROR_CATALOG_SLOTS_V1';
   const PAGE_SIZE = 30;
   const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
   const publicFields = ['id','title','tags','hasExternal','hasCloud','isPinned','isFav','resourceRevision','images','gameVersion','originalTitle','rjCode','company','translationTeam','officialUrl'];
@@ -56,6 +56,7 @@
   const pick = (obj, keys) => Object.fromEntries(keys.filter(k => Object.hasOwn(obj,k)).map(k => [k,obj[k]]));
   function publicRow(row, detail = false) {
     const copy = pick(row, publicFields);
+    copy.images = (row.images || []).map(() => '');
     if (row.size && typeof row.size === 'object') copy.size = pick(row.size, ['bytes','label','source']);
     else if (Object.hasOwn(row,'size') && row.size === null) copy.size = null;
     if (detail) Object.assign(copy, pick(row, ['desc','publisherName','publisherAvatar']));
@@ -73,6 +74,7 @@
     if (q.random) return;
     const key = keyFor(q);
     const copy = pick(value, ['format','siteRevision','schemaVersion','contractVersion','page','pagination','categoryCounts','selectedId']);
+    copy.page = {...copy.page,banner:(copy.page.banner||[]).map(b=>({...b,url:b.url?'assets/preview-login-required.webp':''}))};
     copy.resources = value.resources.map(r => publicRow(r));
     if (sensitive(q)) {
       personal.delete(key);

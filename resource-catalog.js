@@ -82,11 +82,13 @@ window.ResourceCatalog = (() => {
  }
  async function readOnlinePage(query,signal) {
   const personal = query.ids || query.blocked || query.random || query.locate;
-  const url = new URL(WORKER_API);
+  const url = new URL(WORKER_BASE+"/api/mirror/catalog");
   url.searchParams.set('format','page');
   let options = {cache:'no-cache'};
   if (personal) options = {method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(query)};
   else for (const key of ['page','q','category']) if (query[key] !== '') url.searchParams.set(key,query[key]);
+  const admin=sessionStorage.getItem('ADMIN_TOKEN');
+  if(admin) options.headers={...options.headers,Authorization:'Bearer '+admin};
   const data = await online(url,options,signal,checkPage,12500);
   if (data.siteRevision < (window.ResourceCatalogFallback?.knownRevision?.() ?? -1))
    invalid('服务器返回了较旧的目录版本');
@@ -112,7 +114,7 @@ window.ResourceCatalog = (() => {
   }
   return withBackup(async()=>{
    let data;
-   try { data = await online(WORKER_BASE+'/api/resource-detail?id='+encodeURIComponent(id),{cache:'no-cache'},signal,check,7000); }
+   try { data = await online(WORKER_BASE+'/api/mirror/detail?id='+encodeURIComponent(id),{cache:'no-cache'},signal,check,7000); }
    catch(error) { if ([401,403,404,410].includes(error.http)) remember('forgetDetail',id); throw error; }
    if (!signal.aborted) remember('rememberDetail',id,data);
    return data;
@@ -170,7 +172,7 @@ window.ResourceCatalog = (() => {
   if (typeof settings.notice === 'string') noticeText = settings.notice;
   if (settings.categories) { categoryList = settings.categories; renderNav(); }
   try {
-   if (Array.isArray(settings.banner)) localStorage.setItem(BANNER_KEY,JSON.stringify(settings.banner));
+   if (Array.isArray(settings.banner)) localStorage.setItem(BANNER_KEY,JSON.stringify(settings.banner.map(b=>({...b,url:b.url?MirrorPreviews.placeholder:''}))));
    if (settings.categories) persistCategories();
    for (const [field,key] of [['notice',NOTICE_KEY],['galleryContent',GALLERY_KEY],['commentUrl',COMMENT_URL_KEY]])
     if (typeof settings[field] === 'string') localStorage.setItem(key,settings[field]);
@@ -271,7 +273,8 @@ window.ResourceCatalog = (() => {
       // Thumbnail optimizations can change independently of the resource revision.
       const byId=new Map(data.resources.map(row=>[row.id,row]));
       if(!interacted&&!history.state?.page) for(const card of $('box').children){
-       const src=byId.get(card.dataset.cardId)?.images?.[0];
+       const row=byId.get(card.dataset.cardId);
+       const src=row?.images.length ? MirrorPreviews.ref('cover',row.id) : null;
        if(typeof src==='string'&&/^https?:\/\//i.test(src))for(const img of card.querySelectorAll('.slider-box img,.card-thumb img'))
         if(img.getAttribute('src')!==src)img.src=src;
       }

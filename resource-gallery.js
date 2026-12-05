@@ -4,6 +4,7 @@
   let imageAttempt = 0;
 
   function reloadResourceImage(img) {
+    if(window.MirrorPreviews?.retry(img))return;
     const source = img.getAttribute('src');
     if (!source) return;
     img.loading = 'eager';
