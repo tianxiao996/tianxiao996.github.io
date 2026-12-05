@@ -1,7 +1,5 @@
 name: Sync mirror web client
 on:
-  schedule:
-    - cron: '8,23,38,53 * * * *'
   workflow_dispatch:
     inputs:
       verify:
